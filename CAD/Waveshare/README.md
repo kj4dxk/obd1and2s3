@@ -2,8 +2,6 @@
 
 Open [Waveshare Dual 37.SLDASM](SolidWorks/Waveshare%20Dual%2037.SLDASM) in SolidWorks for the display, brackets, controller, ADC board and eight snap-lock standoffs. Keep all files in the SolidWorks folder together. The rail and bezel parts are separate from this subassembly.
 
-Open [Waveshare-Rail.step](Waveshare-Rail.step) to see the rail and bezel arrangement in millimetres without the add-on boards. Download the file before opening it in CAD. It contains the installed geometry and positions without external references or SolidWorks mates.
-
 [SolidWorks](SolidWorks/) contains the native subassembly and twelve individual parts. Repeated screws share one file per size.
 
 | Part | Installed quantity | Description |
