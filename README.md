@@ -5,6 +5,10 @@ Arduino firmware for a GM 160-baud ALDL dashboard on the **800 × 480 Waveshare 
 > [!IMPORTANT]
 > Before flashing the firmware or using the serial monitor, set the board switch to **UART1** and plug your USB data cable into the **UART1 USB-C port**.
 
+![Waveshare ESP32-S3 LCD-7B on the bench showing the Sensors table and waiting for engine data](docs/screens/waveshare-7b.jpg)
+
+*The 1024 × 600 Waveshare LCD-7B running the [separate 7B build](#display-hardware). The Sensors screen shows nominal values while it waits for engine data.*
+
 Open [Focused.ino](Focused/Focused.ino) for the touchscreen dashboard. Tap to cycle through live data, gauges and connection details. The firmware recognizes the 20-byte A058 and 23-byte A179 streams and can restore saved readings from microSD. See the [setup and logging guide](Focused/README.md) for wiring, board settings and validation status.
 
 For serial debugging without the display, start with [ALDL160](ALDL160/README.md). Both sketches require a conditioned input. Keep raw vehicle voltage off GPIO6.
