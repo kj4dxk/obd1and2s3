@@ -9,6 +9,59 @@ Open [Focused.ino](Focused/Focused.ino) for the touchscreen dashboard. Tap to cy
 
 For serial debugging without the display, start with [ALDL160](ALDL160/README.md). Both sketches require a conditioned input. Keep raw vehicle voltage off GPIO6.
 
+## Dashboard screens
+
+Tap anywhere to cycle through **Sensors → Gauges → Connection → Sensors**. Holding a finger down counts as one tap. You can also send a lowercase key in the serial monitor at **115200 baud**. The Flags screen opens with `f` only.
+
+These previews use simulated ALDL frames. The Connection example shows what the receiver reports after it locks onto a stream.
+
+### Sensors · `s`
+
+The startup screen compares **Latest** with the nominal reference and the previous three readings. The `-1` column is one frame old and `-3` is three frames old. The bottom strip shows fuel loop mode, idle state, torque converter clutch (TCC) and gear status.
+
+The 1992 G2500 example uses A179 and shows 17 rows. The 1991 C1500 uses A058, which omits idle speed target, scaled throttle and fuel pump switch voltage. Its 14 rows use the extra space for taller text.
+
+![Sensors showing RPM, coolant, fuel trim and three prior samples](docs/screens/sensors.png)
+
+### Gauges · `g`
+
+Ten dials pair a needle with a numeric reading. The top row shows engine speed, road speed, coolant temperature, throttle position and manifold pressure. The bottom row shows oxygen sensor voltage, battery voltage, idle air control steps and long-term (BLM) and short-term (INT) fuel trims. White tick marks show the low and high readings observed.
+
+![Ten gauges in two rows with needles and digital readouts](docs/screens/gauges.png)
+
+### Connection · `c`
+
+Use this screen to check whether the ECM is sending fresh data. The left side identifies the vehicle profile, decoder, frame length and PROM ID. The expected ECM and mask are configured references. The receiver confirms the stream after three matching frames.
+
+On the right, **Sample age** tells you how old the last reading is. **Interval / avg** pairs the latest frame interval in milliseconds with the average rate over up to eight intervals. For example, 1181 ms between frames is about 0.85 Hz. Check the pulse polarity, sync losses, queue errors and raw hexadecimal payload when troubleshooting. The bottom strip reports microSD logging status.
+
+![Simulated A058 connection showing a 20-byte payload, update rate and SD status](docs/screens/connection.png)
+
+### Status flags · `f`
+
+The two columns show individual ECM bits for the current frame and the three preceding frames. Green filled dots mean on and red rings mean off. For oxygen feedback, orange means rich and blue means lean. Use this view to spot transitions such as entering closed loop or engaging the TCC. Tap once or send `s` to return to Sensors.
+
+![Status flags showing four samples of each ECM bit and the color legend](docs/screens/flags.png)
+
+### Reading the data status
+
+| Indicator | Meaning |
+| --- | --- |
+| WAITING | No saved readings or confirmed live stream yet. |
+| SAVED | Readings restored from microSD at startup. Connection shows the recorded log time. |
+| LIVE | The receiver has confirmed the ALDL stream. |
+| STALE | No fresh frame for five seconds. The last readings stay visible. |
+| DEMO | Simulated data. While waiting, send `1` for the 1991 preview or `2` for 1992. Send `0` to exit. |
+
+## Display hardware
+
+| Waveshare model | Resolution | Controls and build |
+| --- | --- | --- |
+| ESP32-S3-Touch-LCD-7 | 800 × 480 | The sketch on `main` targets this touchscreen. The dashboard fills the panel. |
+| ESP32-S3-LCD-7B, no touch | 1024 × 600 | A separate local build centers the 800 × 480 dashboard and uses serial controls. That build is outside this repository. |
+
+The two panels share the 16 RGB data pins and four timing pins. The 7B requires different LCD timing, framebuffer stride and backlight control. Use the [Waveshare 7B example](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7B/tree/master/examples/Arduino/examples/06_LCD) for the hardware settings.
+
 ## Personal settings
 
 The Connection page shows a placeholder for the van VIN by default. To customize it locally, create the Git-ignored file `Focused/VehicleLocal.h` and define `OBD_VAN_VIN` as a quoted string.
@@ -19,5 +72,5 @@ The Connection page shows a placeholder for the van VIN by default. To customize
 
 - [Focused-tests](Focused-tests) contains host tests for rendering, decoding, logging and recovery.
 - [ALDL-tests](ALDL-tests) contains the standalone receiver test.
-- Generated previews, build products and local recordings stay out of Git.
+- Selected screen previews live in `docs/screens`. Build products, test output and local recordings stay out of Git.
 - The bundled font data uses [DejaVu fonts](Focused/LICENSE_DEJAVU.txt).
