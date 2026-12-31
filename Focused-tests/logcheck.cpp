@@ -27,6 +27,10 @@ int main(int argc,char** argv){
     r.ms=10000LL+k*1350;
     for(int i=0;i<23;i++)r.raw[i]=(k+i*31)&255;
     assert(store.append(r));
+    if(!k){
+      assert(!store.bookmark(r.ms-1));
+      assert(store.bookmark(r.ms)==(r.n==20));
+    }
   }
 }
 

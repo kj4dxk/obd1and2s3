@@ -88,6 +88,15 @@ struct Store {
   FILE *file=nullptr;
   int64_t latest=-1,origin=-1,base=0,segment=0;
   int length=0;
+  int64_t lastMs=-1;
+  char marks[144]{};
+  bool bookmark(int64_t ms){
+    if(!file || length!=20 || lastMs!=ms)return false;
+    FILE* out=fopen(marks,"ab");
+    if(!out)return false;
+    bool ok=fprintf(out,"{\"label\":\"Road event\",\"elapsed_seconds\":%.1f}\n",(latest-segment)/10.)>0 && durable(out);
+    return fclose(out)==0 && ok;
+  }
   char buf[1024];
   explicit Store(const char* path):folder(path){}
   void closeLog(){if(file){fclose(file);file=nullptr;}}
@@ -201,6 +210,7 @@ struct Store {
     bool ok=fprintf(m,"format_version = 1\n[decoder]\ndata_standard = \"%s\"\ntps_min_voltage = 0.54\ntps_max_voltage = 4.6\n",n==20?"a058":"a179")>0&&durable(m);
     if(fclose(m)||!ok)return false;
     file=create(path);if(!file)return false;
+    snprintf(marks,sizeof marks,"%s/%s_LOG.marks.jsonl",folder,stem);
     length=n;
     const char *hdr=header(n);
     return fwrite(hdr,1,strlen(hdr),file)==strlen(hdr);
@@ -216,7 +226,7 @@ struct Store {
     }
     int bytes=row(buf,sizeof buf,r,ticks-segment);
     if(bytes<1||fwrite(buf,1,bytes,file)!=size_t(bytes)||!durable(file))return false;
-    latest=ticks;return true;
+    lastMs=r.ms;latest=ticks;return true;
   }
 };
 }

@@ -2,6 +2,12 @@
 
 Arduino firmware for a GM 160-baud ALDL dashboard on the **Waveshare ESP32-S3-Touch-LCD-7** and **ESP32-S3-LCD-7B**.
 
+## 1991 road tests
+
+With live A058 data, tap past Connection for the road-test page or send lowercase `r` over UART1 at 115200. It shows O2 activity, estimated BLM cells, loop changes and readings immediately before the latest running-to-zero transition, including key-off. The session resets on reboot, PROM or stream change.
+
+Use two fingers or send `m` to mark the latest live frame on SD. Keep the matching .marks.jsonl file with the log. Use [Windows Road report](https://github.com/kj4dxk/OBD1and2/blob/main/docs/C1500-Integration.md#road-tests-for-published-a058) for baseline comparisons and longer snapshots.
+
 ## Latest downloads
 
 | Platform and project | Download |

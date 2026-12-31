@@ -3,6 +3,7 @@
 #undef NDEBUG
 #endif
 #include "../Focused/Connection.h"
+#include "../Focused/Road.h"
 #include <assert.h>
 #include <initializer_list>
 uint16_t fb[800*480];
@@ -83,6 +84,24 @@ static void batched(int n){
   puts("PASS alternating buffers match full redraw, age-only change, recovery and reacquisition");
 }
 int main(){
+ {
+   focus::Road road;
+   Reading r{};
+   uint8_t raw[23]{};
+   raw[14]=128;raw[19]=254;raw[7]=24;raw[18]=128;
+   r.decode(raw,20,1000);road.observe(r);
+   raw[19]=2;r.decode(raw,20,3000);road.observe(r);
+   assert(road.crosses==4 && road.span==2000 && road.counts[0]==2);
+   raw[7]=0;r.decode(raw,20,4000);road.observe(r);
+   assert(road.stops==1 && road.stop.v[RPM]==600);
+   focus::Screen view{fb};
+   road.paint(view,false,"Event bookmarked on SD");assert(!view.clipped);
+   raw[7]=24;r.decode(raw,20,9000);road.observe(r);
+   assert(road.crosses==4);
+   raw[1]=8;r.decode(raw,20,10000);road.observe(r);
+   assert(!road.stops && road.samples==1);
+   r.decode(raw,23,11000);road.observe(r);assert(!road.last.len);
+ }
  batched(20);batched(23);
  {
    Dashboard stored=exampleData(23,5200),live{};

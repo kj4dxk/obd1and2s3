@@ -11,6 +11,13 @@ enum State { Checking, Ready, Writing, NoCard, ReadError, WriteError, Disabled }
 static std::atomic<State> state{Checking};
 static std::atomic<unsigned> saved{0},dropped{0};
 static QueueHandle_t queue;
+static std::atomic<int> markState{0};
+static void mark(int64_t ms){
+  Record request{};
+  request.ms=ms;
+  markState=1;
+  if(state.load()!=Writing || !xQueueSend(queue,&request,0))markState=-1;
+}
 static Store store("/sd/ALDL");
 // Written once by the SD task, then published read-only to the display.
 static Dashboard history;
@@ -52,6 +59,7 @@ static void writer(void*){
       state=Ready;
       Record r{};
       while(xQueueReceive(queue,&r,portMAX_DELAY)==pdTRUE){
+        if(!r.n){markState=store.bookmark(r.ms)?2:-1;continue;}
         if(!store.append(r)){
           Serial0.printf("SD write stopped, errno %d\n",errno);
           state=WriteError;store.closeLog();break;

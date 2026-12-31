@@ -1,6 +1,7 @@
 // Waveshare LCD-7 touch or LCD-7B non-touch. See Build-Display.ps1.
 // GPIO6 after the divider. UART0 (CH343) at 115200. No ALDL transmission.
 #include "Connection.h"
+#include "Road.h"
 #include "Panel.h"
 #include "CardLogger.h"
 #include <sys/time.h>
@@ -13,6 +14,9 @@ static int demoBytes=0;
 static ProfileDetector profile;
 static focus::Display screen{};
 static focus::Tap touch;
+static focus::Road road;
+static bool roadPage=false;
+static int64_t roadTime=-1;
 static focus::Bounds liveRange,previewRange,savedRange;
 static bool haveHistory=false;
 static focus::Page page=focus::Page::Dials;
@@ -83,7 +87,10 @@ static void pulse(bool level,unsigned us,int64_t endUs){
       for(int j=fresh-1;j>=0;j--){
         const auto &reading=dash.sample[j];
         liveRange.observe(reading);
-        cardlog::submit(reading,elapsed-uint32_t(stamp-reading.stamp));
+        road.observe(reading);
+        if(reading.len!=20){roadPage=false;cardlog::markState=0;}
+        roadTime=elapsed-uint32_t(stamp-reading.stamp);
+        cardlog::submit(reading,roadTime);
       }
     }
     Serial0.printf("%s %s ",cfg::vehicle(n).stream,k?"LOW":"HIGH");
@@ -128,14 +135,26 @@ void loop(){
   static unsigned touchAt=0;
   if(now-touchAt>=cfg::touchPollMs){
     touchAt=now;
-    if(touch.update(panel::contacts())){
+    int fingers=panel::contacts();
+    static bool marked=false;
+    if(fingers==0)marked=false;
+    if(fingers==2 && !marked && road.last.len && !dash.stale(now)){
+      cardlog::mark(roadTime);marked=true;roadPage=true;dirty=true;
+    }
+    if(touch.update(fingers)){
       if(benchmark){benchmark=false;demoBytes=0;Serial0.println("Test stopped");}
-      page=focus::next(page);dirty=true;
+      if(roadPage){roadPage=false;page=focus::Page::Table;}
+      else if(page==focus::Page::Link && road.last.len)roadPage=true;
+      else page=focus::next(page);
+      dirty=true;
     }
   }
   if(Serial0.available()){
     int c=Serial0.read();
+    if(c=='r' && road.last.len){roadPage=true;dirty=true;}
+    if(c=='m' && road.last.len && !dash.stale(now)){cardlog::mark(roadTime);roadPage=true;dirty=true;}
     if(c=='s'||c=='f'||c=='g'||c=='c'||c=='0'){
+      roadPage=false;
       if(benchmark||c=='0')demoBytes=0;
       benchmark=false;dirty=true;
       if(c!='0')page=c=='f'?focus::Page::Flags:c=='g'?focus::Page::Dials:
@@ -164,7 +183,9 @@ void loop(){
     if(!dash.used&&!demoBytes)dirty=true;
   }
   bool fromHistory=!dash.used&&!demoBytes;
-  bool link=page==focus::Page::Link;
+  bool link=!roadPage && page==focus::Page::Link;
+  static int lastMark=0;
+  if(roadPage && lastMark!=cardlog::markState.load()){lastMark=cardlog::markState.load();dirty=true;}
   if((benchmark||dirty||(link&&now-lastFrame>=cfg::linkRefreshMs)||(dash.used&&dash.stale(now)!=lastStale))&&panel::writable()){
     screen.buffer=panel::back;screen.fb=panel::buffers[screen.buffer];
     if(!link)screen.invalidate();
@@ -180,7 +201,10 @@ void loop(){
     }
     const Dashboard& data=demoBytes?preview:dash.used?dash:haveHistory?cardlog::history:sampleHistory;
     bool stale=data.stale(now);
-    if(link){
+    if(roadPage){
+      road.paint(screen,stale,lastMark<0?"Bookmark failed - check SD logging":
+          lastMark==1?"Saving bookmark":lastMark==2?"Event bookmarked on SD":"Two fingers or serial m to mark a live event");
+    }else if(link){
       char sd[80];cardlog::describe(sd,sizeof sd);
       screen.connection(data,profile,now,demoBytes!=0,sd,
                         cardlog::state.load()>cardlog::Writing||cardlog::dropped.load());
