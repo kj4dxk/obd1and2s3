@@ -1,13 +1,25 @@
 # obd1and2s3
 
-Arduino firmware for a GM 160-baud ALDL dashboard on the **800 × 480 Waveshare ESP32-S3-Touch-LCD-7**.
+Arduino firmware for a GM 160-baud ALDL dashboard on the **Waveshare ESP32-S3-Touch-LCD-7** and **ESP32-S3-LCD-7B**.
+
+## Latest downloads
+
+| Platform and project | Download |
+| --- | --- |
+| [Windows x64](https://github.com/kj4dxk/OBD1and2#readme) | [Windows EXE](https://github.com/kj4dxk/OBD1and2/releases/latest/download/OBD1and2.exe) |
+| [Android 10+ · KIDS712](https://github.com/kj4dxk/OBD1and2/tree/main/android) | [ARM APK · 0.1.1 preview](https://github.com/kj4dxk/OBD1and2/releases/download/android-v0.1.1/OBD1and2-Android.apk) |
+| [Waveshare ESP32-S3](https://github.com/kj4dxk/obd1and2s3#readme) | [Touch LCD-7 · 800 × 480](https://github.com/kj4dxk/obd1and2s3/releases/latest/download/OBD1and2-Touch7.bin) · [LCD-7B · 1024 × 600](https://github.com/kj4dxk/obd1and2s3/releases/latest/download/OBD1and2-LCD7B.bin) |
+
+The Android preview is debug-signed for sideloading. Check the [S3 flashing instructions](https://github.com/kj4dxk/obd1and2s3/releases/latest) before writing a full flash image.
+
+The 1991 C1500 A058 warm-idle ranges and throttle comparisons come from [Michael Donini’s ALDL project](https://github.com/michaeldonini/aldl) at `9c9ddb8` (access may be required). See the [integration notes](https://github.com/kj4dxk/OBD1and2/blob/main/docs/C1500-Integration.md) for reference conditions and Windows features.
 
 > [!IMPORTANT]
 > Before flashing the firmware or using the serial monitor, set the board switch to **UART1** and plug your USB data cable into the **UART1 USB-C port**.
 
 ![Waveshare ESP32-S3 LCD-7B on the bench showing the Sensors table and waiting for engine data](docs/screens/waveshare-7b.jpg)
 
-*The 1024 × 600 Waveshare LCD-7B running the [separate 7B build](#display-hardware). The Sensors screen shows nominal values while it waits for engine data.*
+*The 1024 × 600 Waveshare LCD-7B running the [7B build](#display-hardware). The Sensors screen shows nominal values while it waits for engine data.*
 
 Open [Focused.ino](Focused/Focused.ino) for the touchscreen dashboard. Tap to cycle through live data, gauges and connection details. The firmware recognizes the 20-byte A058 and 23-byte A179 streams and can restore saved readings from microSD. See the [setup and logging guide](Focused/README.md) for wiring, board settings and validation status.
 
@@ -15,7 +27,7 @@ For serial debugging without the display, start with [ALDL160](ALDL160/README.md
 
 ## Dashboard screens
 
-Tap anywhere to cycle through **Sensors → Gauges → Connection → Sensors**. Holding a finger down counts as one tap. You can also send a lowercase key in the serial monitor at **115200 baud**. The Flags screen opens with `f` only.
+Tap anywhere to cycle through **Gauges → Connection → Sensors → Gauges**. Holding a finger down counts as one tap. You can also send a lowercase key in the serial monitor at **115200 baud**. The Flags screen opens with `f` only.
 
 These previews use simulated ALDL frames. The Connection example shows what the receiver reports after it locks onto a stream.
 
@@ -51,7 +63,7 @@ The two columns show individual ECM bits for the current frame and the three pre
 
 | Indicator | Meaning |
 | --- | --- |
-| WAITING | No saved readings or confirmed live stream yet. |
+| SAMPLE | Four simulated G2500 frames appear until saved history or live data arrives. The logger never records these frames. |
 | SAVED | Readings restored from microSD at startup. Connection shows the recorded log time. |
 | LIVE | The receiver has confirmed the ALDL stream. |
 | STALE | No fresh frame for five seconds. The last readings stay visible. |
@@ -61,8 +73,10 @@ The two columns show individual ECM bits for the current frame and the three pre
 
 | Waveshare model | Resolution | Controls and build |
 | --- | --- | --- |
-| ESP32-S3-Touch-LCD-7 | 800 × 480 | The sketch on `main` targets this touchscreen. The dashboard fills the panel. |
-| ESP32-S3-LCD-7B, no touch | 1024 × 600 | A separate local build centers the 800 × 480 dashboard and uses serial controls. That build is outside this repository. |
+| ESP32-S3-Touch-LCD-7 | 800 × 480 | `Touch7` (Arduino IDE default) fills the panel and enables GT911 touch. |
+| ESP32-S3-LCD-7B, no touch | 1024 × 600 | `LCD7B` centers the 800 × 480 dashboard and uses serial controls. |
+
+Both variants boot to Gauges. Run `./Build-Display.ps1` from PowerShell with Arduino CLI on PATH to compile both without uploading. Use `-Variant Touch7` or `-Variant LCD7B` for one build. Pass `-Cli` with the executable path if needed. The script stores flash files under `build/Touch7` and `build/LCD7B` and selects the panel with `OBD_LCD7B` (0 or 1).
 
 The two panels share the 16 RGB data pins and four timing pins. The 7B requires different LCD timing, framebuffer stride and backlight control. Use the [Waveshare 7B example](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-7B/tree/master/examples/Arduino/examples/06_LCD) for the hardware settings.
 

@@ -34,6 +34,7 @@ struct Reading {
 struct Dashboard {
   Reading sample[4]{};
   int used=0,refCount=0;
+  bool isSample=false;
   int64_t savedTicks=-1;
   bool saved()const{return savedTicks>=0;}
   bool interrupted=false;

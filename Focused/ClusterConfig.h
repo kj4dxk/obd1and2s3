@@ -7,8 +7,12 @@
 #define OBD_VAN_VIN "Undocumented"
 #endif
 namespace cfg {
-// Waveshare ESP32-S3-Touch-LCD-7, not the 7B.
+// The dashboard uses an 800 x 480 viewport on either physical panel.
+#ifndef OBD_LCD7B
+#define OBD_LCD7B 0
+#endif
 constexpr int width=800,height=480,pixelHz=16000000,porch=8,syncWidth=4,bounceRows=10;
+constexpr int stride=OBD_LCD7B?1024:width, panelHeight=OBD_LCD7B?600:height;
 constexpr int hsync=46,vsync=3,de=5,pclk=7;
 constexpr int rgbPins[]={14,38,18,17,10,39,0,45,48,47,21,1,2,42,41,40};
 constexpr int sda=8,scl=9,touchInt=4,i2cHz=400000;

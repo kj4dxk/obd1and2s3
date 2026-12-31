@@ -37,6 +37,10 @@ static const Row rows[]={
 };
 inline Color tone(const Reading&r,int i){
   float v=r.v[i];
+  if(i==TPS && r.len==20){
+    float volts=r.raw[8]*.0196f;
+    return ((v<=1 && (volts<.50f || volts>.70f)) || (v>=95 && volts<4.40f))?orange:green;
+  }
   if(i==O2)return v<.45f?blue:v>.45f?orange:green;
   if(i==RICH)return v?orange:blue;
   if(i==LOWBAT)return v?red:green;
@@ -77,7 +81,7 @@ struct Screen {
   void box(int x,int y,int w,int h,Color color){
     uint16_t v=rgb(color);
     for(int row=y;row<y+h;row++){
-      auto p=fb+row*800+x;
+      auto p=fb+row*cfg::stride+x;
       for(int j=0;j<w;j++)*p++=v;
     }
   }
@@ -99,7 +103,7 @@ struct Screen {
       auto mask=f.alpha+f.offset[i];
       for(int a=0;a<f.height;a++)for(int b=0;b<gw;b++){
         int alpha=*mask++;if(!alpha)continue;
-        auto &px=fb[(y+a)*800+x+b];
+        auto &px=fb[(y+a)*cfg::stride+x+b];
         if(alpha==255)px=rgb(ink);
         else {Color bg=((px&0xf800)<<8)|((px&0x7e0)<<5)|((px&31)<<3);
           px=rgb(mix(bg,ink,alpha/255.f));}
@@ -109,7 +113,7 @@ struct Screen {
   }
   void dot(int x,int y,Color c,bool on){
     for(int a=-7;a<=7;a++)for(int b=-7;b<=7;b++){
-      int t=a*a+b*b;if(t<=48 && (on||t>=23))fb[(y+a)*800+x+b]=rgb(c);
+      int t=a*a+b*b;if(t<=48 && (on||t>=23))fb[(y+a)*cfg::stride+x+b]=rgb(c);
     }
   }
   void draw(const Dashboard& d,bool flags,unsigned now,bool demo=false){
@@ -130,10 +134,17 @@ struct Screen {
         box(0,y,800,h,i%2?0x07100c:0x020705);box(426,y,128,h,i%2?0x0b2115:0x07180e);
         box(0,y,800,1,0x0a3046);
         txt(7,cy,79,r.id,label,pale);
-        txt(99,cy,196,r.name,body,white);
+        if(old && i==TPS){
+          snprintf(buf,sizeof buf,"Throttle  %.2f V",d.sample[0].raw[8]*.0196);
+          txt(99,cy,196,buf,body,white);
+        }else txt(99,cy,196,r.name,body,white);
         const auto &car=cfg::vehicle(d.sample[0].len);
         const char* nom=r.nom;
-        if(i==CT){snprintf(buf,sizeof buf,"%d-%d ~F",car.coolLow,car.coolHigh);nom=buf;}
+        if(old && i==IAC)nom="10-40 steps";
+        if(old && i==MAP_KPA)nom="28-42 kPa";
+        if(old && i==RPM)nom="550-650 rpm";
+        if(old && i==CT)nom="195-215 ~F";
+        if(!old && i==CT){snprintf(buf,sizeof buf,"%d-%d ~F",car.coolLow,car.coolHigh);nom=buf;}
         if(i==VOLT){snprintf(buf,sizeof buf,"%.1f-%.1f V",car.voltLow,car.voltHigh);nom=buf;}
         if(i==RICH){dot(347,cy,blue,false);dot(379,cy,orange,true);}
         else txt(306,cy,114,*nom?nom:"-",body,gray,1);
@@ -181,7 +192,7 @@ struct Screen {
     box(0,436,800,44,0x0d2023);
     Color status=demo||stale?orange:d.used?green:gray;
     dot(16,458,status,true);
-    txt(30,458,95,bench?"TEST":demo?"DEMO":d.saved()?"SAVED":stale?"STALE":d.used?"LIVE":"WAITING",label,status);
+    txt(30,458,95,bench?"TEST":demo?"DEMO":d.isSample?"SAMPLE":d.saved()?"SAVED":stale?"STALE":d.used?"LIVE":"WAITING",label,status);
     const auto& r=d.sample[0];
     if(d.used){
       auto light=[&](int x,int w,int bit,const char* on,const char* off){
@@ -197,7 +208,7 @@ struct Screen {
 };
 }
 
-// Explicitly requested monitor preview only. Never enter live history.
+// Display-only sample frames. Never enter live history.
 inline Dashboard exampleData(int n,unsigned now){
   Dashboard d;
   for(int j=3;j>=0;j--){

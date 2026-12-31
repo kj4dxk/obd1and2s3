@@ -37,7 +37,7 @@ struct Display: Gauges {
       box(0,436,800,44,band);
       txt(532,458,252,"32 GB SD Card Max",body,gray,2);
     }
-    const char* title=demo?"DEMO   /   SIMULATED DATA":d.saved()?"SAVED   /   SD HISTORY":pd.recovering?"REACQUIRING STREAM":stale?"STALE   /   LAST MATCH":valid?"LIVE   /   AUTO SELECTED":pd.count?"VERIFYING STREAM":"LISTENING   /   AUTO";
+    const char* title=demo?"DEMO   /   SIMULATED DATA":d.isSample?"SAMPLE   /   G2500 HISTORY":d.saved()?"SAVED   /   SD HISTORY":pd.recovering?"REACQUIRING STREAM":stale?"STALE   /   LAST MATCH":valid?"LIVE   /   AUTO SELECTED":pd.count?"VERIFYING STREAM":"LISTENING   /   AUTO";
     if(c.update(18,title,state)){
       box(300,0,500,50,band);txt(300,25,485,title,mid,state,2);
     }

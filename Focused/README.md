@@ -1,6 +1,6 @@
 # Focused for Waveshare ESP32-S3-Touch-LCD-7
 
-Open Focused.ino in Arduino IDE. Keep the headers alongside it. The standalone ALDL160 debug sketch is unchanged. This display uses the 800 × 480 LCD-7, not the 1024 × 600 LCD-7B.
+Open Focused.ino in Arduino IDE. Keep the headers alongside it. The standalone ALDL160 debug sketch is unchanged. Arduino IDE defaults to the 800 × 480 LCD-7 touchscreen. See [build variants](../README.md#display-hardware) for the 1024 × 600 LCD-7B.
 
 ## Build and connect
 
@@ -63,7 +63,7 @@ Both decoders are available automatically. A058 still needs live vehicle verific
 
 ## Recovery and diagnostics
 
-ClusterConfig.h contains the board pin assignments, pulse and timeout settings, display timings, vehicle details and reference ranges. The renderer remains specific to 800 x 480. The footer shows SAVED for restored history or WAITING with no confirmed data, LIVE during reception and STALE after five seconds without a frame or immediately on receiver interruption. DEMO and TEST identify synthetic data.
+ClusterConfig.h contains the board pin assignments, pulse and timeout settings, display timings, vehicle details and reference ranges. The renderer remains specific to 800 x 480. The footer shows SAVED for restored history or SAMPLE for the built-in G2500 example with no confirmed data, LIVE during reception and STALE after five seconds without a frame or immediately on receiver interruption. DEMO and TEST identify synthetic data.
 
 The Connection page displays the last frame interval and the mean rate over up to eight intervals. The receiver reconstructs sample boundaries from the RMT durations within each capture transaction. Mean 0 / 1 gives the average active widths in microseconds for each bit class in the last accepted frame, including sync. RX errors separates framing losses from queue overruns. A queue overflow clears the capture queue and forces fresh confirmation while preserving the current log, totals and last readings. Failed receiver restarts retry every 500 ms. After three I2C errors or an absent controller, touch initialization retries on a two-second timer with separate reset and settle stages.
 
@@ -82,3 +82,7 @@ The sibling Focused-tests directory contains the exact RGB565 renderer previews 
 
 The desktop tests use simulated pulses and payloads. The LCD, touch orientation, vehicle waveform and on-device reception still need a physical test.
 
+
+## 1991 C1500
+
+For A058 the Sensors table shows Michael Donini's warm-idle comparisons for RPM, IAC, coolant, MAP and battery voltage. Throttle voltage appears beside the row name. Orange throttle readings flag a closed or wide-open comparison outside the expected range. These comparisons do not establish faults. The A179 table is unchanged.

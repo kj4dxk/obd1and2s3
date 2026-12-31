@@ -1,4 +1,4 @@
-// Waveshare ESP32-S3-Touch-LCD-7 800x480. Arduino ESP32S3 Dev Module, OPI PSRAM.
+// Waveshare LCD-7 touch or LCD-7B non-touch. See Build-Display.ps1.
 // GPIO6 after the divider. UART0 (CH343) at 115200. No ALDL transmission.
 #include "Connection.h"
 #include "Panel.h"
@@ -8,14 +8,14 @@
 #include "driver/rmt_rx.h"
 #include "driver/gpio.h"
 
-static Dashboard dash,preview;
+static Dashboard dash,preview,sampleHistory;
 static int demoBytes=0;
 static ProfileDetector profile;
 static focus::Display screen{};
 static focus::Tap touch;
 static focus::Bounds liveRange,previewRange,savedRange;
 static bool haveHistory=false;
-static focus::Page page=focus::Page::Table;
+static focus::Page page=focus::Page::Dials;
 static bool benchmark=false;
 static uint32_t started,firstScan,frames,drawUs,submitUs;
 static bool lastStale=false;
@@ -94,6 +94,11 @@ static void pulse(bool level,unsigned us,int64_t endUs){
 void setup(){
   Serial0.begin(cfg::uartBaud);
   screen.init();
+  // Display-only G2500 example. Never feed it to live decoding or the SD writer.
+  sampleHistory=exampleData(23,4100);
+  sampleHistory.savedTicks=sampleHistory.sample[0].stamp/100;
+  sampleHistory.isSample=true;
+  for(int j=sampleHistory.used-1;j>=0;--j)savedRange.observe(sampleHistory.sample[j]);
   panel::start();
   cardlog::start();
   samples=xQueueCreate(cfg::rxQueue,sizeof(Capture));
@@ -154,10 +159,11 @@ void loop(){
   }
   if(!haveHistory&&cardlog::historyReady.load()){
     haveHistory=true;
+    savedRange={};
     for(int j=cardlog::history.used-1;j>=0;j--)savedRange.observe(cardlog::history.sample[j]);
     if(!dash.used&&!demoBytes)dirty=true;
   }
-  bool fromCard=haveHistory&&!dash.used&&!demoBytes;
+  bool fromHistory=!dash.used&&!demoBytes;
   bool link=page==focus::Page::Link;
   if((benchmark||dirty||(link&&now-lastFrame>=cfg::linkRefreshMs)||(dash.used&&dash.stale(now)!=lastStale))&&panel::writable()){
     screen.buffer=panel::back;screen.fb=panel::buffers[screen.buffer];
@@ -172,17 +178,24 @@ void loop(){
       }
       for(int j=3;j>=0;j--)previewRange.observe(preview.sample[j]);
     }
-    const Dashboard& data=demoBytes?preview:fromCard?cardlog::history:dash;
+    const Dashboard& data=demoBytes?preview:dash.used?dash:haveHistory?cardlog::history:sampleHistory;
     bool stale=data.stale(now);
     if(link){
       char sd[80];cardlog::describe(sd,sizeof sd);
       screen.connection(data,profile,now,demoBytes!=0,sd,
                         cardlog::state.load()>cardlog::Writing||cardlog::dropped.load());
     }
-    else if(page==focus::Page::Dials)screen.paint(data,now,demoBytes!=0,demoBytes?previewRange:fromCard?savedRange:liveRange,benchmark);
+    else if(page==focus::Page::Dials)screen.paint(data,now,demoBytes!=0,demoBytes?previewRange:fromHistory?savedRange:liveRange,benchmark);
     else screen.draw(data,page==focus::Page::Flags,now,demoBytes!=0);
     uint32_t drawn=micros();
     if(!link||screen.cache[screen.buffer].changed)panel::present();
+    static bool announced=false;
+    if(!announced && page==focus::Page::Dials){
+      announced=true;
+      Serial0.printf("Gauges submitted %s frames=%d RPM=%.0f MPH=%.0f\n",
+        data.isSample?"SAMPLE":data.saved()?"SAVED":"LIVE",int(data.used),
+        double(data.sample[0].v[RPM]),double(data.sample[0].v[MPH]));
+    }
     if(benchmark){drawUs+=drawn-t;submitUs+=micros()-drawn;frames++;}
     lastStale=stale;lastFrame=now;dirty=false;
   }
